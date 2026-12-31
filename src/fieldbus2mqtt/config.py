@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 PASSWORD_VARIABLE = "FIELDBUS2MQTT_PASSWORD"
+USERNAME_VARIABLE = "FIELDBUS2MQTT_USERNAME"      # wins over the file: a supervisor hands out both together
 GROUPS = ("state", "faults", "settings", "schedules")
 
 
@@ -103,7 +104,8 @@ def load(path: Path, environ: Mapping[str, str] = os.environ) -> Config:
     if not client_id:
         raise ConfigError("mqtt.client_id: empty")
     broker = Broker(_is(m["host"], str, "mqtt.host"), int(_number(m.get("port", 1883), 1, 65535, "mqtt.port")),
-                    _text(m, "username", "mqtt"), environ.get(PASSWORD_VARIABLE) or None, client_id)
+                    environ.get(USERNAME_VARIABLE) or _text(m, "username", "mqtt"),
+                    environ.get(PASSWORD_VARIABLE) or None, client_id)
     devices = []
     if not isinstance(doc["devices"], dict) or not doc["devices"]:
         raise ConfigError("devices: at least one is expected")
