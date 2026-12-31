@@ -23,7 +23,8 @@ fieldbus2mqtt my-config.toml --once               # read each device once and pr
 fieldbus2mqtt my-config.toml                      # run
 ```
 
-The password of the broker is read from `FIELDBUS2MQTT_PASSWORD`, and refused in the file.
+The password of the broker is read from `FIELDBUS2MQTT_PASSWORD`, and refused in the file. `FIELDBUS2MQTT_USERNAME`, when set,
+wins over `mqtt.username`.
 
 | Option | Default | |
 |---|---|---|
@@ -41,6 +42,19 @@ The password of the broker is read from `FIELDBUS2MQTT_PASSWORD`, and refused in
 
 The account on the broker needs to write below `base_topic`, and to read `<base>/bridge/info`: without that, what a removed
 device left there is not cleared. The broker must accept a message as large as the descriptor (over 100 KB for a large profile).
+
+## In a container
+
+`docker build -t fieldbus2mqtt .` makes an image with the bridge alone. It reads `/config/fieldbus2mqtt.toml`, with the profile
+and the site declaration next to it:
+
+```bash
+docker run --rm -v "$PWD/my-site:/config:ro" -e FIELDBUS2MQTT_USERNAME -e FIELDBUS2MQTT_PASSWORD fieldbus2mqtt
+```
+
+As a Home Assistant add-on (`services: mqtt:need`), it asks the Supervisor for the account of the broker and waits until there is
+one. `mqtt.host` and `mqtt.port` must be those the Supervisor gives (`core-mosquitto`, 1883): the account goes nowhere else. The
+account is read once, at the start: restart the add-on if it changes.
 
 The topics are in [docs/mqtt-contract.md](docs/mqtt-contract.md).
 

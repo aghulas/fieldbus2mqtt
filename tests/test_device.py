@@ -307,3 +307,10 @@ async def test_what_belongs_together_is_read_together(device, setup, profile):
     assert got["clock"]["device_time"] == "2026-01-31T08:15"
     asked = [q[1:] for q in device.requests]
     assert (132, 7) in asked and all((a - 100) % 4 == 0 and n % 4 == 0 for a, n in asked if a < 132)
+
+
+def test_account_of_the_broker_from_the_environment(setup):
+    path = setup({"demo": 1})
+    path.write_text(path.read_text().replace("[mqtt]", '[mqtt]\nusername = "file"'))
+    given = {"FIELDBUS2MQTT_USERNAME": "supervisor", "FIELDBUS2MQTT_PASSWORD": "x"}
+    assert [(load(path, e).broker.username, load(path, e).broker.password) for e in (given, {})] == [("supervisor", "x"), ("file", None)]
