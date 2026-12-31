@@ -134,18 +134,20 @@ class Broker:
         with socket.socket() as s:
             s.bind(("127.0.0.1", 0))
             self.port = s.getsockname()[1]
-        self.conf = folder / "mosquitto.conf"
-        self.conf.write_text(f"listener {self.port} 127.0.0.1\nallow_anonymous true\npersistence false\n")
+        self.log = folder / "mosquitto.log"
         self.process: subprocess.Popen | None = None
 
     def start(self) -> None:
-        self.process = subprocess.Popen(["mosquitto", "-c", str(self.conf)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        # No configuration file: on Ubuntu, AppArmor keeps mosquitto from reading one here. It then listens on this
+        # machine only, without a password, and keeps nothing on disk.
+        with self.log.open("a") as log:
+            self.process = subprocess.Popen(["mosquitto", "-p", str(self.port)], stdout=log, stderr=log)
         for _ in range(100):
             with socket.socket() as s:
                 if s.connect_ex(("127.0.0.1", self.port)) == 0:
                     return
             time.sleep(0.05)
-        raise RuntimeError("mosquitto does not start")
+        raise RuntimeError(f"mosquitto does not start: {self.log.read_text()[-500:]}")
 
     def stop(self) -> None:
         if self.process:
