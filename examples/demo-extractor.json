@@ -1,0 +1,99 @@
+{
+  "format": 1,
+  "id": "demo-extractor",
+  "version": "0.1.0",
+  "label": {"en": "Demo extractor", "fr": "Extracteur de démonstration"},
+  "vendor": "Fictitious",
+  "software": ["1.0"],
+  "sources": {"manual": {"title": "Equipment invented for this example", "rights": "publishable"}},
+  "variants": {"heater": {"en": "With electric heater", "fr": "Avec batterie électrique"}},
+  "wiring": {"heater_output": {"label": {"en": "Heater output", "fr": "Sortie de la batterie"}, "values": ["output_1", "none"]}},
+  "channels": {
+    "modbus": {"max_per_request": 50, "max_gap": 0},
+    "bacnet": {"priority": {"default": 12, "highest": 8}},
+    "exoline": {"table": {"name": "demo-private-table", "software": "1.0", "checked_against": "modbus"}}
+  },
+  "groups": {"operation": {"en": "Operation", "fr": "Marche"}, "air": {"en": "Air", "fr": "Air"}, "faults": {"en": "Faults", "fr": "Défauts"}},
+  "points": {
+    "supply_temperature": {
+      "label": {"en": "Supply air temperature", "fr": "Température de soufflage"}, "type": "number", "kind": "live", "unit": "°C", "decimals": 1, "group": "air", "optional": true,
+      "access": {
+        "modbus": {"table": "input", "address": 0, "encoding": "s16", "words_per_unit": 10, "absent": [32767], "proof": {"read": "documented", "source": "manual"}},
+        "exoline": {"signal": "Demo.SupplyTemp"}
+      }
+    },
+    "supply_setpoint": {
+      "label": {"en": "Supply air setpoint", "fr": "Consigne de soufflage"}, "type": "number", "kind": "setting", "unit": "°C", "decimals": 1, "step": 0.5, "group": "air", "device_range": [0, 50],
+      "access": {
+        "modbus": {"table": "holding", "address": 10, "encoding": "s16", "words_per_unit": 10, "proof": {"read": "documented", "write": "documented", "source": "manual"}},
+        "bacnet": {"object": "analog-value,10"},
+        "exoline": {"signal": "Demo.SupplySetpoint"}
+      }
+    },
+    "supply_airflow": {
+      "label": {"en": "Supply airflow", "fr": "Débit de soufflage"}, "type": "number", "kind": "setting", "unit": "m³/h", "decimals": 0, "step": 10, "group": "air",
+      "access": {"modbus": {"table": "holding", "address": 12, "encoding": "f32_high_first", "aliases": [16]}}
+    },
+    "extract_airflow": {
+      "label": {"en": "Extract airflow", "fr": "Débit d'extraction"}, "type": "number", "kind": "setting", "unit": "m³/h", "decimals": 0, "step": 10, "group": "air",
+      "access": {"modbus": {"table": "holding", "address": 14, "encoding": "f32_high_first"}}
+    },
+    "mode": {
+      "label": {"en": "Operating mode", "fr": "Mode de marche"}, "type": "enum", "kind": "setting", "group": "operation",
+      "values": {"off": {"en": "Off", "fr": "Arrêt"}, "manual": {"en": "Manual", "fr": "Manuel"}, "auto": {"en": "Auto", "fr": "Auto"}},
+      "access": {
+        "modbus": {"table": "holding", "address": 20, "encoding": "u16", "codes": {"off": 0, "manual": 1, "auto": 2}},
+        "bacnet": {"object": "multi-state-value,20", "codes": {"off": 1, "manual": 2, "auto": 3}}
+      }
+    },
+    "heater": {
+      "label": {"en": "Electric heater", "fr": "Batterie électrique"}, "type": "enum", "kind": "setting", "group": "operation", "variant": "heater",
+      "values": {"off": {"en": "Forced off", "fr": "Arrêt forcé"}, "auto": {"en": "Auto", "fr": "Auto"}},
+      "access": {"modbus": {"table": "holding", "address": 21, "encoding": "u16", "codes": {"off": 0, "auto": 2}}}
+    },
+    "night_limit": {
+      "label": {"en": "Night cooling threshold", "fr": "Seuil de rafraîchissement nocturne"}, "type": "number", "kind": "setting", "unit": "°C", "decimals": 1, "step": 0.5, "group": "air",
+      "access": {"modbus": {"table": "holding", "address": 22, "encoding": "s16", "words_per_unit": 10}}
+    },
+    "acknowledge": {
+      "label": {"en": "Acknowledge faults", "fr": "Acquitter les défauts"}, "type": "boolean", "kind": "setting", "group": "faults",
+      "access": {"modbus": {"table": "coil", "address": 0, "encoding": "bit"}}
+    },
+    "service_stop": {
+      "label": {"en": "Service stop", "fr": "Arrêt de service"}, "type": "boolean", "kind": "setting", "group": "operation",
+      "access": {"modbus": {"table": "coil", "address": 1, "encoding": "bit"}}
+    },
+    "faults": {
+      "label": {"en": "Faults", "fr": "Défauts"}, "type": "flags", "kind": "state", "group": "faults", "flags": {"fire": 1, "filter": 2},
+      "access": {"modbus": {"table": "input", "address": 5, "encoding": "u16"}}
+    }
+  },
+  "writes": {
+    "supply_setpoint": {"family": "setpoints", "channels": ["modbus", "bacnet"], "limits": {"min": 15, "max": 26}, "level": "user", "risk": "comfort", "restorable": true},
+    "supply_airflow": {"family": "airflow", "channels": ["modbus"], "limits": {"min": 500, "max": 3000}, "level": "installer", "risk": "regulation", "restorable": true, "requires": [{"point": "faults", "flags_off": ["fire"]}]},
+    "extract_airflow": {"family": "airflow", "channels": ["modbus"], "limits": {"min": 500, "max": 3000}, "level": "installer", "risk": "regulation", "restorable": true, "requires": [{"point": "faults", "flags_off": ["fire"]}]},
+    "mode": {"family": "mode", "channels": ["modbus", "bacnet"], "allowed": ["off", "auto"], "level": "user", "risk": "regulation", "restorable": true},
+    "heater": {"family": "heater", "channels": ["modbus"], "allowed": ["off", "auto"], "level": "installer", "risk": "regulation", "restorable": true, "requires": [{"wiring": "heater_output", "is": "output_1"}],
+      "warns": [{"when": {"point": "supply_temperature", "max": 15}, "value": "off", "message": {"en": "Without the heater, the supply air may be cold.", "fr": "Sans batterie, le soufflage risque d'être froid."}}]},
+    "night_limit": {"family": "setpoints", "channels": ["modbus"], "unbounded": {"status": "to_decide", "reason": "no bound in the manual"}, "level": "installer", "risk": "comfort", "restorable": true},
+    "acknowledge": {"family": "commands", "channels": ["modbus"], "allowed": [true], "level": "user", "risk": "regulation", "impulse": true, "restorable": false}
+  },
+  "forbidden": {
+    "service_stop": {"reason": "done on site, in front of the machine"},
+    "mode": {"reason": "endless manual operation", "values": ["manual"]}
+  },
+  "blocks": {
+    "schedule": {
+      "label": {"en": "Weekly schedule", "fr": "Programme horaire"}, "codec": "weekly-hhmm@1", "params": {"base": 100, "channels": ["operation"], "days": ["1", "2", "3", "4", "5", "6", "7", "holiday"], "slots": 2},
+      "owns": {"modbus": [{"table": "holding", "from": 100, "to": 131}], "exoline": ["DemoTime\\..*"]},
+      "access": "write", "replaces": "day", "channels": ["modbus"], "restorable": true, "level": "user", "risk": "regulation", "descriptor_format": "weekly_intervals"
+    }
+  },
+  "linked": [{"rule": "together", "points": ["supply_airflow", "extract_airflow"], "effect": "warn"}],
+  "commands": {"take_control": {"label": {"en": "Take control", "fr": "Prendre la main"}, "set": {"mode": "auto"}}, "stop": {"label": {"en": "Stop", "fr": "Arrêter"}, "set": {"mode": "off"}}},
+  "hold": {"point": "mode", "value": "auto", "period_s": 60, "max_duration_s": 86400, "released_by": ["stop"]},
+  "faults": [{"point": "faults", "critical": ["fire"]}],
+  "views": {"state": ["mode", "supply_temperature", "faults"]},
+  "loops": {"ventilation": {"kind": "ventilation", "label": {"en": "Supply air", "fr": "Soufflage"}, "setpoint_setting": "supply_setpoint", "measured": "supply_temperature", "blocks": ["schedule"]}},
+  "open_questions": [{"id": "night_limit", "text": "Bound of the night threshold.", "points": ["night_limit"]}]
+}

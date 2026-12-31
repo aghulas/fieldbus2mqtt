@@ -1,0 +1,16 @@
+{
+  "format": 1,
+  "equipment": {
+    "demo": {
+      "label": "Extractor of the demo site",
+      "identity": "DEMO-0001",
+      "profile": {"id": "demo-extractor", "version": "0.1.0", "sha256": "8afd23c26fed540c099403de4e6f452d049344f4f90b3a3a2bcbd52e67f14e7b"},
+      "channels": {"modbus": {"host": "extractor.example.invalid", "port": 502, "unit": 1, "transport": "tcp"}},
+      "read": "modbus",
+      "write": "modbus",
+      "variants": ["heater"],
+      "wiring": {"heater_output": "output_1"},
+      "restrict": {"limits": {"supply_setpoint": {"min": 17, "max": 22}}}
+    }
+  }
+}

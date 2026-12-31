@@ -1,0 +1,18 @@
+# The password of the broker, if any, goes in the environment: FIELDBUS2MQTT_PASSWORD.
+
+[mqtt]
+host = "127.0.0.1"
+port = 1883
+
+[bridge]
+site = "demo-site.json"             # addresses of the devices: private, keep it out of any repository
+base_topic = "fieldbus"
+
+[devices.demo]                      # the name of the device in the site declaration
+profile = "demo-extractor.json"
+
+[devices.demo.cadence_s]
+state = 60
+faults = 60
+settings = 300
+schedules = 900
