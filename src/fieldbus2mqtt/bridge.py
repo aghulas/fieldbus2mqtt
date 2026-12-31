@@ -66,9 +66,11 @@ class Bridge:
         self.available: dict[str, bool | None] = {}
         self._cleaned = False
         connect = connect or self._connect
+        where = str(config.site)
         try:
             site = config.site.read_bytes()
             for d in config.devices:
+                where = f"{d.name} ({d.profile.name}, {config.site.name})"
                 equipment = Equipment.load(d.name, d.profile.read_bytes(), site, connect, CODECS)
                 if equipment.declaration["read"] != "modbus":
                     raise ConfigError(f"{d.name}: this version only reads over modbus, the site says {equipment.declaration['read']}")
@@ -79,7 +81,7 @@ class Bridge:
                 self.readers[d.name] = reader
                 self.errors[d.name], self.available[d.name] = dict.fromkeys(reader.groups), None
         except (OSError, GuardError, ValueError) as e:
-            raise e if isinstance(e, ConfigError) else ConfigError(str(e)) from e
+            raise e if isinstance(e, ConfigError) else ConfigError(f"{where}: {e}") from e
 
     def _connect(self, channel: str, link: Mapping[str, Any], profile: Mapping[str, Any]) -> ModbusTcpReader:
         if channel != "modbus":
