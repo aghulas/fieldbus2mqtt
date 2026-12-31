@@ -88,7 +88,7 @@ def demo(device: Device) -> None:
     device.put("holding", 12, *struct.unpack(">HH", struct.pack(">f", 1500)), *struct.unpack(">HH", struct.pack(">f", 1450)))
     device.put("holding", 20, 2, 2, 180)
     device.put("holding", 100, *[0] * 32)
-    device.put("holding", 100, 815, 1200, 1300, 1630)
+    device.put("holding", 100, 730, 1100, 1400, 1700)
     device.put("coil", 0, 0, 0)
 
 

@@ -55,18 +55,36 @@ profile does not explain (`{"code": "faults", "bits": 64}`).
 ## Schedules
 
 ```json
-{"days": {"1": ["08:15-12:00", "13:00-16:30"], "2": [], "…": []}, "holiday": [], "_updated": "…", "_run": "…"}
+{"days": {"1": ["07:30-11:00", "14:00-17:00"], "2": [], "…": []}, "holiday": [], "raw": [730, 1100, 1400, 1700, 0, "…"],
+ "_updated": "…", "_run": "…"}
 ```
 
 `1` is Monday. `holiday` is the day the device follows during its periods, when it has one. `days: null` means that the
 schedule could not be read or makes no sense, never that it is empty.
 
-`periods/<block>`: `{"periods": [["12-19", "12-31"]]}`, months and days, every year. `null`: could not be read.
+`periods/<block>`: `{"periods": [["05-05", "05-12"]]}`, months and days, every year. `null`: could not be read or makes no sense.
 
 `clock`: `{"device_time": "2026-01-31T08:15", "offset_s": 60}`, local time, good to the minute. Positive when the device is ahead.
+
+### Raw words
+
+These three kinds of messages also have `raw`: the words of the device, unsigned, in the order of its addresses.
+
+```json
+{"periods": [["05-05", "05-12"]], "raw": [101, 101, 505, 512, 101, 101], "_updated": "…", "_run": "…"}
+```
+
+- The decoded form leaves out the unused slots, and with them the place of the others. For the clock, it leaves out the day
+  of the week and the week number, which are not checked. `raw` has everything: use it to compare with
+  another reading of the same registers, or to see exactly what changed.
+- `program/<channel>`: the words of that channel only, day after day.
+- What the words mean depends on the device: see the block of its profile. To know what a schedule does, use the decoded form.
+- A change of schedule shows in both forms: something that records changes should leave `raw` aside, or count each one twice.
+- `raw: null`: the device did not give all the words. When the words are there and cannot be decoded, `raw` has them and the
+  decoded form is `null`.
 
 ## Descriptor
 
 No parameter is `open` and none has a `write`. A setting is `closed_here` when the profile carries a right to write it, that
 this bridge does not offer; `read_only` when nothing could write it; `unproven` otherwise. The same goes for schedules. Its bounds, when given, are those of the profile. What the format cannot say
-is only in the topics: the holiday, the periods, the clock, the alarms without a class.
+is only in the topics: the holiday, the periods, the clock, the alarms without a class, the raw words.

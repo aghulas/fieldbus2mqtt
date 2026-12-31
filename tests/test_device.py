@@ -61,10 +61,67 @@ async def test_secret_and_variant_are_not_read(device, setup, profile):
 async def test_schedules(device, setup):
     r = one(setup({"demo": device.port}))
     p = (await r.read_group("schedules"))["program/operation"]
-    assert p["days"] == {"1": ["08:15-12:00", "13:00-16:30"], **{str(i): [] for i in range(2, 8)}} and p["holiday"] == []
+    assert p["days"] == {"1": ["07:30-11:00", "14:00-17:00"], **{str(i): [] for i in range(2, 8)}} and p["holiday"] == []
     device.put("holding", 100, 2575)
     p = (await r.read_group("schedules"))["program/operation"]
-    assert p["days"] is None and p["holiday"] is None
+    assert p["days"] is None and p["holiday"] is None and p["raw"][:4] == [2575, 1100, 1400, 1700]
+    device.put("holding", 100, 65535)
+    assert (await r.read_group("schedules"))["program/operation"]["raw"][0] == 65535
+
+
+@pytest.mark.parametrize("slots", [(0, 0, 1400, 1700), (800, 800, 1400, 1700)])
+async def test_raw_words_tell_apart_what_the_decoded_form_does_not(device, setup, slots):
+    device.put("holding", 100, *slots)
+    p = (await one(setup({"demo": device.port})).read_group("schedules"))["program/operation"]
+    assert p["days"]["1"] == ["14:00-17:00"] and p["raw"] == [*slots, *[0] * 28]
+
+
+async def test_raw_words_of_each_channel(device, setup, profile):
+    b = profile["blocks"]["schedule"]
+    b["params"]["channels"], b["params"]["base"] = ["low", "high"], 200
+    b["owns"]["modbus"] = [{"table": "holding", "from": 200, "to": 263}]
+    device.put("holding", 200, *range(64))
+    got = await one(setup({"demo": device.port}, profile=profile)).read_group("schedules")
+    assert got["program/low"]["raw"] == [*range(32)] and got["program/high"]["raw"] == [*range(32, 64)]
+
+
+async def test_raw_words_of_the_periods_and_the_clock(device, setup, profile):
+    profile["blocks"]["holidays"] = {
+        "label": {"en": "Holidays"}, "codec": "periods-mmdd@1", "access": "read",
+        "params": {"base": 140, "periods": 3, "empty": 101}, "owns": {"modbus": [{"table": "holding", "from": 140, "to": 145}]}}
+    profile["blocks"]["clock"] = {
+        "label": {"en": "Clock"}, "codec": "clock-7words@1", "access": "read",
+        "params": {"base": 132, "timezone": "Europe/Paris"}, "owns": {"modbus": [{"table": "holding", "from": 132, "to": 138}]}}
+    device.put("holding", 132, 15, 8, 6, 5, 31, 1, 26)
+    device.put("holding", 140, 101, 101, 505, 512, 101, 101)
+    r = one(setup({"demo": device.port}, profile=profile))
+    got = await r.read_group("schedules")
+    assert got["periods/holidays"]["periods"] == [["05-05", "05-12"]]
+    assert got["periods/holidays"]["raw"] == [101, 101, 505, 512, 101, 101]
+    assert got["clock"]["raw"] == [15, 8, 6, 5, 31, 1, 26]
+    device.put("holding", 136, 99)                  # a day that does not exist, and a month that does not either
+    device.put("holding", 142, 1399)
+    got = await r.read_group("schedules")
+    assert got["clock"]["device_time"] is None and got["clock"]["raw"][4] == 99
+    assert got["periods/holidays"]["periods"] is None and got["periods/holidays"]["raw"][2] == 1399
+    for address in (133, 142):                      # a word the device does not give: no list with a hole in it
+        del device.words["holding"][address]
+    got = await r.read_group("schedules")
+    assert got["clock"]["raw"] is None and got["periods/holidays"] | {"_updated": 0, "_run": 0} == {
+        "periods": None, "raw": None, "_updated": 0, "_run": 0}
+    assert got["program/operation"]["raw"][:4] == [730, 1100, 1400, 1700]
+
+
+async def test_raw_words_of_blocks_whose_names_begin_alike(device, setup, profile):
+    for bid, base in (("holidays", 140), ("holidays2", 150)):
+        profile["blocks"][bid] = {
+            "label": {"en": bid}, "codec": "periods-mmdd@1", "access": "read",
+            "params": {"base": base, "periods": 1, "empty": 101},
+            "owns": {"modbus": [{"table": "holding", "from": base, "to": base + 1}]}}
+    device.put("holding", 140, 505, 512)
+    device.put("holding", 150, 607, 609)
+    got = await one(setup({"demo": device.port}, profile=profile)).read_group("schedules")
+    assert got["periods/holidays"]["raw"] == [505, 512] and got["periods/holidays2"]["raw"] == [607, 609]
 
 
 def test_days_must_start_on_monday(setup, profile):

@@ -258,22 +258,28 @@ class DeviceReader:
             at = q["channels"].index(channel) * size
             got = words(bid, at, size)
             read = codecs["weekly-hhmm@1"].decode(q, at, got) if got else None
-            out[topic] = weekly_payload(q["days"], None if read is None or isinstance(read, Unknown) else read[channel])
+            out[topic] = {**weekly_payload(q["days"], None if read is None or isinstance(read, Unknown) else read[channel]),
+                          "raw": raw_words(got)}
         for bid, (kind, b) in self.blocks.items():
             if kind not in ("periods", "clock"):
                 continue
             got = words(bid, 0, codecs[b["codec"]].length(b["params"]))
             if kind == "periods":
                 read = codecs[b["codec"]].decode(b["params"], 0, got) if got else None
-                out[f"periods/{bid}"] = {"periods": None if isinstance(read, Unknown) else read}
+                out[f"periods/{bid}"] = {"periods": None if isinstance(read, Unknown) else read, "raw": raw_words(got)}
             else:
-                out["clock"] = clock_payload(got, b["params"]["timezone"], self.clock())
+                out["clock"] = {**clock_payload(got, b["params"]["timezone"], self.clock()), "raw": raw_words(got)}
         return out
 
 
 def loop_points(loop: Mapping[str, Any]) -> Iterable[str]:
     yield from (loop[k] for k in ("setpoint", "setpoint_setting", "measured") if loop.get(k))
     yield from (a["point"] for a in loop.get("actuators", []))
+
+
+def raw_words(words: tuple[int, ...] | None) -> list[int] | None:
+    """What the device holds, also when it makes no sense: the decoded form drops the unused slots, and so their places."""
+    return None if words is None else list(words)
 
 
 def weekly_payload(days: list[str], read: Mapping[str, list[list[str]]] | None) -> Payload:
